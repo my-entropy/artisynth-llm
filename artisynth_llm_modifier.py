@@ -655,7 +655,7 @@ def main():
     result = modifier.modify_model(args.model_file, args.modification)
     
     if result["status"] == "error":
-        print(f"❌ Error: {result['message']}")
+        print(f"Error: {result['message']}")
         sys.exit(1)
     
     print("Modification Suggestion")
@@ -679,7 +679,7 @@ def main():
     if args.output:
         with open(args.output, 'w') as f:
             json.dump(result, f, indent=2)
-        print(f"✓ Response saved to {args.output}")
+        print(f"Response saved to {args.output}")
     
     # Interactive mode
     if args.interactive:

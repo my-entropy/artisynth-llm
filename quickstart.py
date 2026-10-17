@@ -12,29 +12,29 @@ from pathlib import Path
 
 def check_dependencies():
     """Check if required packages are installed."""
-    print("📋 Checking dependencies...\n")
+    print("Checking dependencies...\n")
     
     try:
         import google.genai
-        print("✅ google-genai is installed")
+        print("google-genai is installed")
         return True
     except ImportError:
-        print("❌ google-genai is NOT installed")
+        print("google-genai is NOT installed")
         print("\n   Install with: pip install google-genai")
         return False
 
 
 def check_api_key():
     """Check if API key is configured."""
-    print("\n🔐 Checking API key configuration...\n")
+    print("\nChecking API key configuration...\n")
     
     api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
 
     if api_key:
-        print("✅ GOOGLE_API_KEY environment variable is set")
+        print("GOOGLE_API_KEY environment variable is set")
         return True
     else:
-        print("❌ GOOGLE_API_KEY environment variable is NOT set")
+        print("GOOGLE_API_KEY environment variable is NOT set")
         print("\n   Steps to set it:")
         print("   1. Go to https://aistudio.google.com/apikey")
         print("   2. Create a new API key")
@@ -51,11 +51,11 @@ def check_api_key():
 
 def test_api_connection():
     """Test if we can connect to Gemini API."""
-    print("\n🔗 Testing API connection...\n")
+    print("\nTesting API connection...\n")
     
     api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
     if not api_key:
-        print("⏭️  Skipping (API key not set)")
+        print("Skipping (API key not set)")
         return False
     
     try:
@@ -68,37 +68,37 @@ def test_api_connection():
             contents="Say 'Hello from ArtiSynth!' in one sentence.",
         )
         
-        print("✅ API connection successful!")
+        print("API connection successful!")
         print(f"   Response: {response.text[:100]}...")
         return True
     except Exception as e:
-        print(f"❌ API connection failed: {str(e)}")
+        print(f"API connection failed: {str(e)}")
         return False
 
 
 def show_usage():
     """Show basic usage instructions."""
     print("\n" + "="*70)
-    print("📚 QUICK START GUIDE")
+    print("QUICK START GUIDE")
     print("="*70)
     
     print("""
-1️⃣  BASIC USAGE:
+1. BASIC USAGE:
 
    python artisynth_llm_modifier.py <model_file> "<modification>"
    
    Example:
    python artisynth_llm_modifier.py MyModel.java "Add damping to rigid bodies"
 
-2️⃣  SAVE OUTPUT:
+2. SAVE OUTPUT:
 
    python artisynth_llm_modifier.py model.java "Modify constraints" --output result.json
 
-3️⃣  INTERACTIVE MODE:
+3. INTERACTIVE MODE:
 
    python artisynth_llm_modifier.py model.java "Add FEM" --interactive
 
-4️⃣  USE IN PYTHON:
+4. USE IN PYTHON:
 
    from artisynth_llm_modifier import ArtiSynthLLMModifier
    
@@ -106,19 +106,19 @@ def show_usage():
    result = modifier.modify_model("model.java", "Add forces")
    print(result["code_changes"])
 
-5️⃣  RUN EXAMPLES:
+5. RUN EXAMPLES:
 
    python examples.py           # Run all examples
    python examples.py 1         # Run example 1
 
-📖 For more details, see README_ARTISYNTH_LLM.md or SETUP_GUIDE.md
+For more details, see README_ARTISYNTH_LLM.md or SETUP_GUIDE.md
 """)
 
 
 def main():
     """Run the quick start wizard."""
     print("\n" + "="*70)
-    print("🚀 ArtiSynth LLM Modifier - Quick Start")
+    print("ArtiSynth LLM Modifier - Quick Start")
     print("="*70)
     
     checks = {
@@ -130,10 +130,10 @@ def main():
         api_ok = test_api_connection()
         if api_ok:
             print("\n" + "="*70)
-            print("✅ Everything is set up! Ready to go!")
+            print("Everything is set up! Ready to go!")
             print("="*70)
         else:
-            print("\n⚠️  API connection failed. Check your API key.")
+            print("\nAPI connection failed. Check your API key.")
     
     show_usage()
     
@@ -148,9 +148,9 @@ def main():
             try:
                 subprocess.run([sys.executable, "examples.py", "1"], check=True)
             except subprocess.CalledProcessError:
-                print("\n❌ Example failed. Check your setup.")
+                print("\nExample failed. Check your setup.")
             except FileNotFoundError:
-                print("\n❌ examples.py not found in current directory")
+                print("\nexamples.py not found in current directory")
 
 
 if __name__ == "__main__":

@@ -101,25 +101,25 @@ public class ContactModel extends RootModel {
     modifier = ArtiSynthLLMModifier()
     
     # Initial modification
-    print("\n1️⃣  Initial Request: Add collision detection and contact forces")
+    print("\n1. Initial Request: Add collision detection and contact forces")
     result = modifier.modify_model(
         model_code,
         "Add collision detection between the box and ground with contact forces"
     )
     
     if result["status"] == "success":
-        print("\n✓ Received suggestion")
+        print("\nReceived suggestion")
         print(result.get("analysis", "")[:300] + "...")
         
         # Follow-up question
-        print("\n2️⃣  Follow-up Question: How do I adjust friction?")
+        print("\n2. Follow-up Question: How do I adjust friction?")
         followup = modifier.ask_followup(
             "How do I adjust the friction coefficient for the contact interaction?"
         )
         print(followup[:500] + "...")
         
         # Another follow-up
-        print("\n3️⃣  Follow-up Question: How to add restitution?")
+        print("\n3. Follow-up Question: How to add restitution?")
         followup2 = modifier.ask_followup(
             "Can we also add coefficient of restitution for bouncing?"
         )
@@ -164,11 +164,11 @@ public class JointModel extends RootModel {
 
 def main():
     """Run all examples."""
-    print("\n" + "🤖 ArtiSynth LLM Modifier - Examples" + "\n")
+    print("\n" + "ArtiSynth LLM Modifier - Examples" + "\n")
     
     # Check if API key is set
     if not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")):
-        print("❌ Error: GOOGLE_API_KEY environment variable not set")
+        print("Error: GOOGLE_API_KEY environment variable not set")
         print("\nPlease set your API key first:")
         print("  Windows: set GOOGLE_API_KEY=your-key-here")
         print("  Linux/Mac: export GOOGLE_API_KEY=your-key-here")
@@ -198,7 +198,7 @@ def main():
         example_4_constraint_modification()
         
         print("\n" + "="*70)
-        print("✅ All examples completed!")
+        print("All examples completed!")
         print("="*70)
 
 

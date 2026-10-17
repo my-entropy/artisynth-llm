@@ -340,7 +340,7 @@ class ArtiSynthLLMGUI:
             self.explanation_text.insert(tk.END, result.get("explanation", "No explanation"))
             self.explanation_text.config(state=tk.DISABLED)
             
-            self._status("✓ Suggestion received!")
+            self._status("Suggestion received!")
             
         except Exception as e:
             messagebox.showerror("Error", f"Failed to get suggestion: {e}")
@@ -579,7 +579,7 @@ class ArtiSynthLLMGUI:
                 os.environ["GOOGLE_API_KEY"] = new_key
                 os.environ["GEMINI_API_KEY"] = new_key  # backward compatibility
                 self.modifier = None  # Reset modifier to force re-initialization
-                messagebox.showinfo("Success", "API key updated! ✓")
+                messagebox.showinfo("Success", "API key updated!")
                 self._status("API key updated")
                 settings_window.destroy()
             else:
@@ -601,9 +601,9 @@ class ArtiSynthLLMGUI:
                 info = test_modifier.test_connection()
                 if info["status"] == "ok":
                     messagebox.showinfo("Success",
-                        f"✓ API connection successful!\n\n"
+                        f"API connection successful!\n\n"
                         f"Model '{info['configured_model']}' responded: {info.get('response')!r}")
-                    self._status("✓ Connection successful")
+                    self._status("Connection successful")
                 else:
                     available = ""
                     if info.get("available_models"):
@@ -612,12 +612,12 @@ class ArtiSynthLLMGUI:
                     messagebox.showerror("Connection Failed",
                         f"{info.get('error', 'Unknown error')}{available}\n\n"
                         f"Configured model: {info['configured_model']}")
-                    self._status("✗ Connection failed")
+                    self._status("Connection failed")
                 
             except Exception as e:
                 messagebox.showerror("Connection Failed", 
                     f"Failed to connect:\n\n{str(e)}\n\nCheck:\n1. API key is correct\n2. Internet connection\n3. API has access")
-                self._status("✗ Connection failed")
+                self._status("Connection failed")
         
         button_frame = ttk.Frame(frame)
         button_frame.pack(fill=tk.X, pady=(10, 0))
