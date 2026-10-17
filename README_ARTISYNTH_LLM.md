@@ -76,7 +76,7 @@ python artisynth_llm_modifier.py model.java "Modify constraints" --output result
 python artisynth_llm_modifier.py model.java "Add FEM model" --interactive
 
 # Provide API key directly
-python artisynth_llm_modifier.py model.java "Change materials" --api-key "sk-..."
+python artisynth_llm_modifier.py model.java "Change materials" --api-key "your-api-key"
 ```
 
 ### Python API
@@ -122,7 +122,6 @@ python examples.py 4  # Joint constraints
 artisynth_core/
 ├── artisynth_llm_modifier.py   # Main tool (use this!)
 ├── examples.py                  # Example usage patterns
-├── SETUP_GUIDE.md              # Detailed setup instructions
 ├── README_ARTISYNTH_LLM.md     # This file
 └── .env.example                # Environment variable template
 ```
@@ -207,29 +206,6 @@ setGravity(new Vector3d(0, -9.81, 0));
 - **Use .env files** but add `.env` to `.gitignore`
 - **Rotate keys** if accidentally exposed
 - **Use least privilege** - API key shouldn't need extra permissions
-
-## Configuration
-
-### Environment Variables
-
-```bash
-GOOGLE_API_KEY=your-api-key-here
-```
-
-### .env File
-
-Create `.env` in the artisynth_core directory:
-
-```
-GOOGLE_API_KEY=your-api-key-here
-```
-
-Then in your Python code:
-
-```python
-from dotenv import load_dotenv
-load_dotenv()
-```
 
 ## Troubleshooting
 
@@ -321,7 +297,7 @@ Found a bug or have a feature request? Let us know!
 For issues with:
 - **ArtiSynth**: See [ArtiSynth Documentation](https://www.artisynth.org)
 - **Gemini API**: See [Google AI Support](https://ai.google.dev/support)
-- **This Tool**: Check SETUP_GUIDE.md or examples.py
+- **This Tool**: Run examples.py or review the sections above
 
 ---
 

@@ -111,7 +111,7 @@ def show_usage():
    python examples.py           # Run all examples
    python examples.py 1         # Run example 1
 
-For more details, see README_ARTISYNTH_LLM.md or SETUP_GUIDE.md
+For more details, see README_ARTISYNTH_LLM.md
 """)
 
 
