@@ -1,0 +1,42 @@
+#!/bin/bash
+# ArtiSynth LLM Model Modifier - GUI Launcher (macOS/Linux)
+# This script launches the GUI for modifying ArtiSynth models with AI assistance
+
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+CORE_DIR="$(dirname "$SCRIPT_DIR")"
+
+# Check if Python is available
+if ! command -v python3 &> /dev/null; then
+    echo "Error: Python 3 is not installed or not in PATH"
+    echo "Please install Python 3 from https://www.python.org/"
+    exit 1
+fi
+
+# Check if google-genai is installed
+python3 -c "import google.genai" 2>/dev/null
+if [ $? -ne 0 ]; then
+    echo "Installing required package: google-genai..."
+    pip3 install google-genai
+fi
+
+# Check if API key is set (fall back to legacy GEMINI_API_KEY)
+if [ -z "$GOOGLE_API_KEY" ] && [ ! -z "$GEMINI_API_KEY" ]; then
+    export GOOGLE_API_KEY="$GEMINI_API_KEY"
+fi
+if [ -z "$GOOGLE_API_KEY" ]; then
+    echo "Warning: GOOGLE_API_KEY environment variable is not set"
+    echo ""
+    echo "To set it permanently, add to your ~/.bashrc or ~/.zshrc:"
+    echo '  export GOOGLE_API_KEY="your-api-key-here"'
+    echo ""
+    echo "Get a free API key at: https://aistudio.google.com/apikey"
+    echo ""
+    read -p "Enter your Gemini API key (or press Enter to skip): " api_key
+    if [ ! -z "$api_key" ]; then
+        export GOOGLE_API_KEY="$api_key"
+    fi
+fi
+
+# Launch the GUI
+cd "$CORE_DIR"
+python3 artisynth_llm_gui.py

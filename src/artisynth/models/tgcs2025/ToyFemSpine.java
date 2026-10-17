@@ -11,7 +11,10 @@ import artisynth.core.materials.MooneyRivlinMaterial;
 import artisynth.core.materials.SimpleAxialMuscle;
 import artisynth.core.mechmodels.RigidBody;
 import maspack.geometry.PolygonalMesh;
+import maspack.matrix.Point3d;
 import maspack.render.RenderProps;
+import maspack.spatial3d.Wrench;
+<<<END>>>
 
 /**
  * Extends ToySpine and replaces the joint connections with FEM models of the
@@ -26,6 +29,21 @@ public class ToyFemSpine extends ToySpine {
       // remove all frame springs and body connectors
       myMech.frameSprings().clear();
       myMech.bodyConnectors().clear();
+
+      // set gravity
+      myMech.setGravity (0, 0, -9.8);
+
+      // add 10N load on spine
+      myCerv5.setExternalForce (new Wrench (0, 0, -10, 0, 0, 0));
+<<<END>>>
+
+      // scale rigid body positions and surface meshes by 10% along Z
+      for (RigidBody body : myMech.rigidBodies()) {
+         body.getSurfaceMesh().scale (1.0, 1.0, 1.1);
+         Point3d pos = body.getPosition();
+         pos.z *= 1.1;
+         body.setPosition (pos);
+      }
 
       // create the FE models for the discs
       FemModel3d disc32 = addFem ("disc32");
@@ -53,6 +71,7 @@ public class ToyFemSpine extends ToySpine {
    FemModel3d addFem (String name) throws IOException {
       // surface mesh path is inferred from the disc name
       PolygonalMesh surface = new PolygonalMesh (geodir + name + ".obj");
+      surface.scale (1.0, 1.0, 1.1);
       FemModel3d fem = new FemModel3d (name);
       FemFactory.createFromMesh (fem, surface, /*quality*/2);
       // set material (value is lower than used in studies)
