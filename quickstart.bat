@@ -61,7 +61,6 @@ if "%GOOGLE_API_KEY%"=="" (
     set /p GOOGLE_API_KEY="Enter your Gemini API key: "
 ) else (
     echo [OK] GOOGLE_API_KEY is set
-    echo Value (first 10 chars): %GOOGLE_API_KEY:~0,10%...
 )
 
 echo.

@@ -32,7 +32,6 @@ def check_api_key():
 
     if api_key:
         print("✅ GOOGLE_API_KEY environment variable is set")
-        print(f"   Key (first 10 chars): {api_key[:10]}...")
         return True
     else:
         print("❌ GOOGLE_API_KEY environment variable is NOT set")
