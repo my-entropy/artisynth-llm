@@ -36,6 +36,8 @@ CVS
 *.exe
 *.h.gch
 /build
+/classes/*
+!/classes/DONT_DELETE
 
 ######################
 # Temp files
@@ -66,3 +68,12 @@ EXTCLASSPATH
 ######################
 .DS_Store
 
+######################
+# env file
+######################
+.env
+
+######################
+# Python cache
+######################
+__pycache__/
