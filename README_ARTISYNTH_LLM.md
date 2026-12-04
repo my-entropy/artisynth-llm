@@ -1,306 +1,207 @@
 # ArtiSynth LLM Model Modifier
 
-A powerful Python tool that leverages Google's free Gemini API to help you modify ArtiSynth biomechanical simulation models using natural language. Simply describe the changes you want to make, and the AI will suggest specific Java code modifications using ArtiSynth's APIs.
+Use natural language to modify ArtiSynth biomechanical models. Describe the
+change you want, and the tool asks Google's Gemini API to produce the matching
+Java code using ArtiSynth's own APIs.
 
-## Features
+## What it does
 
-- **Free API Access**: Uses Google's free Gemini API with generous rate limits
-- **ArtiSynth Expert Mode**: LLM trained with comprehensive ArtiSynth API documentation
-- **Multi-turn Conversations**: Ask follow-up questions to refine suggestions
-- **Multiple Interfaces**: CLI tool, Python library, and examples
-- **JSON Output**: Save suggestions for review and documentation
-- **Interactive Mode**: Real-time conversation with the AI about your model
+- **Suggests code** for a change (add a body, add damping, change a material, ...).
+- **Applies the change directly** (`--apply`): it edits your `.java` file,
+  compiles it against ArtiSynth, and feeds any compiler errors back to the AI
+  until the model compiles (or restores the original file).
+- **Interactive follow-ups**: ask refining questions after a suggestion.
+- **A GUI** (`artisynth_llm_gui.py`) for people who prefer a window over the
+  command line.
 
-## What You Can Do
+## Install
 
-This tool helps you:
+1. Install the one dependency:
 
-- Add or modify rigid bodies with specific properties
-- Add finite element (FEM) models and deformable bodies
-- Implement joint constraints and contact forces
-- Adjust material properties for soft tissue simulation
-- Add muscles and actuators for biomechanical models
-- Configure simulation parameters
-- Debug and optimize existing models
-- Learn ArtiSynth best practices
+   ```bash
+   pip install google-genai
+   ```
 
-## Quick Start
+2. Get a free API key at <https://aistudio.google.com/apikey> and set it:
 
-### 1. Install Dependencies
+   **Windows (PowerShell):**
+   ```powershell
+   $env:GOOGLE_API_KEY = "your-api-key-here"
+   ```
 
-```bash
-pip install google-genai
-```
+   **Windows (Command Prompt):**
+   ```cmd
+   set GOOGLE_API_KEY=your-api-key-here
+   ```
 
-### 2. Get Free Gemini API Key
+   **Linux/macOS:**
+   ```bash
+   export GOOGLE_API_KEY="your-api-key-here"
+   ```
 
-1. Visit [Google AI Studio](https://aistudio.google.com/apikey)
-2. Click "Get API Key"
-3. Copy your API key
+   Alternatively, copy `.env.example` to `.env` and put your key in it.
 
-### 3. Set Environment Variable
+3. Check everything works:
 
-**Windows (PowerShell):**
-```powershell
-$env:GOOGLE_API_KEY = "your-api-key-here"
-```
+   ```bash
+   python quickstart.py
+   ```
 
-**Windows (Command Prompt):**
-```cmd
-set GOOGLE_API_KEY=your-api-key-here
-```
+   (On Windows you can also run `quickstart.bat`, which installs the dependency
+   for you first.)
 
-**Linux/macOS:**
-```bash
-export GOOGLE_API_KEY="your-api-key-here"
-```
-
-### 4. Use the Tool
+## Command-line usage
 
 ```bash
-python artisynth_llm_modifier.py mymodel.java "Add damping to all rigid bodies"
-```
+# Get a suggestion
+python artisynth_llm_modifier.py model.java "Add damping to all rigid bodies"
 
-## Usage Examples
+# Have the AI edit the file, compile it, and fix any errors (saves a .bak)
+python artisynth_llm_modifier.py model.java "Add a second rigid body" --apply
 
-### Command-Line Interface
+# Ask follow-up questions after the suggestion
+python artisynth_llm_modifier.py model.java "Add an FEM model" --interactive
 
-```bash
-# Basic usage
-python artisynth_llm_modifier.py model.java "Add a second rigid body"
-
-# Save results to JSON
+# Save the response as JSON
 python artisynth_llm_modifier.py model.java "Modify constraints" --output result.json
 
-# Interactive mode for follow-up questions
-python artisynth_llm_modifier.py model.java "Add FEM model" --interactive
-
-# Provide API key directly
-python artisynth_llm_modifier.py model.java "Change materials" --api-key "your-api-key"
+# Diagnose your API connection / list models available to your key
+python artisynth_llm_modifier.py --test-connection
 ```
 
-### Python API
+### Command-line options
+
+| Option | Description |
+|--------|-------------|
+| `--api-key KEY` | Use this API key (defaults to `GOOGLE_API_KEY`) |
+| `--model NAME` | Use a specific Gemini model (default `gemini-3.6-flash`) |
+| `--output FILE` | Save the response as JSON |
+| `--interactive` | Enter interactive follow-up mode |
+| `--apply` | Edit + compile + fix loop (writes a `.bak` backup) |
+| `--test-connection` | Check the API connection and list available models |
+
+## Python API
 
 ```python
 from artisynth_llm_modifier import ArtiSynthLLMModifier
 
-# Initialize
 modifier = ArtiSynthLLMModifier()
 
-# Get modification suggestion
-result = modifier.modify_model(
-    "path/to/MyModel.java",
-    "Add a muscle model for the biceps"
-)
+result = modifier.modify_model("path/to/MyModel.java", "Add a muscle model")
+print(result["analysis"])
+print(result["code_changes"])
+print(result["explanation"])
 
-# Access results
-print("Analysis:", result["analysis"])
-print("Code Changes:", result["code_changes"])
-print("Explanation:", result["explanation"])
-
-# Ask follow-up questions
 followup = modifier.ask_followup("How do I set the muscle activation?")
 print(followup)
 ```
 
-### Run Examples
+To apply changes programmatically (edit + compile + fix):
 
-```bash
-# Run all examples
-python examples.py
-
-# Run specific example
-python examples.py 1  # Simple modification
-python examples.py 2  # FEM modification
-python examples.py 3  # Interactive session
-python examples.py 4  # Joint constraints
+```python
+result = modifier.apply_modification("path/to/MyModel.java", "Add damping")
+print(result["status"])   # "ok" if it applied and compiled
+print(result["diff"])     # unified diff of what changed
 ```
 
-## Project Structure
+## Graphical interface
+
+Run the GUI with:
+
+```bash
+python artisynth_llm_gui.py
+```
+
+On Windows you can also double-click `bin\artisynth_llm_gui.bat`; on macOS/Linux
+run `bin/artisynth_llm_gui`. On first launch it asks for your Gemini API key and
+saves it to a local (git-ignored) `.env` file, so you aren't re-prompted next time.
+
+Workflow:
+
+1. **Select Model File** (or **Paste Code**) — choose a `.java` model file, or
+   paste the model source directly.
+2. **Describe the Modification** — write the change you want in plain language.
+3. Click **Get Suggestion** — the AI returns an analysis, the suggested code
+   changes, and an explanation (shown in the "Details" and "Code Changes" tabs).
+
+Buttons:
+
+- **Get Suggestion** — ask the AI for changes without touching your file.
+- **Apply & Compile** — have the AI edit a real file on disk, compile it, and
+  fix any errors (a `.bak` backup is written). The resulting diff is shown in
+  the "Details" tab.
+- **Ask Follow-up** — ask a follow-up question about the current suggestion.
+- **Save Result** — export the last suggestion to a `.json` file.
+- **Clear** — reset all inputs and results.
+- **Settings** — view/change the API key and the model name, and test the
+  connection. The model defaults to the free Gemini model; enter a different
+  model name to override it.
+
+## Using it from a Java model
+
+`src/artisynth/core/util/ArtiSynthLLMUtil.java` is a small wrapper you can call
+from Java:
+
+```java
+String result = ArtiSynthLLMUtil.getModificationSuggestion(modelCode, request);
+ArtiSynthLLMUtil.launchGUI();
+```
+
+## Project files
 
 ```
 artisynth_core/
-├── artisynth_llm_modifier.py   # Main tool (use this!)
-├── examples.py                  # Example usage patterns
-├── README_ARTISYNTH_LLM.md     # This file
-└── .env.example                # Environment variable template
+├── artisynth_llm_modifier.py   # Core tool: CLI + Python library
+├── artisynth_llm_gui.py        # Optional GUI
+├── artisynth_build.py          # Compiles a model .java against ArtiSynth
+├── quickstart.py / .bat        # Setup + connection check
+├── src/artisynth/core/util/ArtiSynthLLMUtil.java
+├── .env.example                # Environment-variable template
+└── README_ARTISYNTH_LLM.md     # This file
 ```
 
-## Tool Components
+## Tips for good results
 
-### ArtiSynthLLMModifier Class
+- **Provide the full model** (or the relevant sections) so the AI has context.
+- **Be specific** about what you want to change.
+- **Paste compiler errors** into your request if you already have them.
+- **Use follow-ups** to refine a suggestion.
+- **Review before applying** — always check AI-generated code.
 
-Main class handling all interactions with Gemini API.
+## Safety notes
 
-**Methods:**
-- `__init__(api_key)` - Initialize with API key
-- `modify_model(model_file, modification_request)` - Get modification suggestions
-- `ask_followup(question)` - Ask follow-up questions about previous suggestion
-
-**Example:**
-```python
-modifier = ArtiSynthLLMModifier(api_key="your-key")
-result = modifier.modify_model("MyModel.java", "Add damping")
-```
-
-### Command-Line Arguments
-
-```
-positional arguments:
-  model_file              Path to Java model file or code snippet
-  modification            Description of desired changes
-
-optional arguments:
-  --api-key              Google Gemini API key
-  --output               Save JSON response to file
-  --interactive          Enable interactive follow-up questions
-```
-
-## ArtiSynth API Quick Reference
-
-### Common Classes
-
-| Class | Purpose | Example |
-|-------|---------|---------|
-| `RootModel` | Base class for models | `extends RootModel` |
-| `RigidBody` | Rigid body component | `new RigidBody("body1")` |
-| `FemModel3d` | Finite element model | `new FemModel3d("fem1")` |
-| `Particle` | Point mass | `new Particle(mass, pos)` |
-| `LinearMaterial` | Linear elastic material | Material properties |
-
-### Common Methods
-
-```java
-// Adding components
-addRigidBody(body);
-addModel(femModel);
-addMesh(meshObject);
-
-// Setting properties
-body.setMass(mass);
-body.setPosition(new Point3d(x, y, z));
-body.setVelocity(new Vector3d(vx, vy, vz));
-
-// Constraints
-addConstraint(constraint);
-addContact(body1, body2);
-
-// Simulation
-setMaxStepSize(dt);
-setGravity(new Vector3d(0, -9.81, 0));
-```
-
-## Tips for Best Results
-
-1. **Provide Full Context**: Include the entire model code or relevant sections
-2. **Be Specific**: Describe exactly what you want to change
-3. **Include Errors**: If you get compilation errors, ask about them
-4. **Use Follow-ups**: Interactive mode helps refine suggestions
-5. **Review First**: Always review AI suggestions before applying them
-6. **Learn from Explanations**: Read the explanations to understand ArtiSynth better
-
-## API Key Security
-
-- **Never commit** API keys to version control
-- **Use environment variables** for development
-- **Use .env files** but add `.env` to `.gitignore`
-- **Rotate keys** if accidentally exposed
-- **Use least privilege** - API key shouldn't need extra permissions
+- **Use an existing model as your base.** The tool is meant to modify a
+  known-good model file, not to author brand-new models from scratch.
+  AI-generated code can reference ArtiSynth APIs incorrectly, and a model that
+  compiles can still fail at runtime — always review and test the result.
+- **`--apply` writes compiled output into ArtiSynth's shared `classes/`
+  directory.** Avoid generating a class whose name collides with an existing
+  ArtiSynth class, as this could overwrite a compiled `.class` file and break
+  ArtiSynth. Stick to modifying an existing model in its own package.
+- **A `.bak` backup is written** and the original file is restored if the
+  result won't compile — but keep your own backup (or commit) first.
 
 ## Troubleshooting
 
-| Issue | Solution |
-|-------|----------|
-| `GOOGLE_API_KEY not provided` | Set environment variable or pass `--api-key` |
-| `google-genai not installed` | Run `pip install google-genai` |
-| `Failed to connect to Gemini API` | Check internet connection and API key validity |
-| Rate limit exceeded | Wait a minute, free tier is 60 requests/min |
+| Problem | Fix |
+|---------|-----|
+| `GOOGLE_API_KEY not provided` | Set `GOOGLE_API_KEY` or pass `--api-key`. |
+| `google-genai not installed` | `pip install google-genai`. |
+| Connection failed | `python artisynth_llm_modifier.py --test-connection` shows the exact cause. |
+| Rate limit exceeded | Wait a moment; free tier is ~60 requests/min. |
 
-## API Limits (Free Tier)
+## API key security
 
-- **Requests per minute**: 60
-- **Tokens per minute**: 1,000,000
-- **Max output tokens**: 2,048
-- **Daily limit**: Generous (essentially unlimited)
+- Never commit a real API key.
+- Use the `GOOGLE_API_KEY` environment variable, or a git-ignored `.env` file.
+- Rotate the key if it is ever exposed.
 
-## Learning Resources
+## Credits
 
-- [ArtiSynth Official Documentation](https://www.artisynth.org/doc)
-- [ArtiSynth API Javadocs](https://www.artisynth.org/doc/html/index.html)
-- [ArtiSynth Tutorials](https://www.artisynth.org/doc/html/tutorials.html)
-- [Google Gemini API Docs](https://ai.google.dev/docs)
-- [ArtiSynth GitHub Repository](https://github.com/artisynth/artisynth_core)
-
-## Workflow Example
-
-1. **Start with your model**:
-   ```bash
-   python artisynth_llm_modifier.py MyModel.java "Add contact forces"
-   ```
-
-2. **Review the suggestion**: Check `code_changes` section
-
-3. **Ask clarifications** (interactive mode):
-   ```bash
-   python artisynth_llm_modifier.py MyModel.java "Add contact forces" --interactive
-   ```
-   Then ask follow-up questions
-
-4. **Manually integrate** the suggested code into your Java file
-
-5. **Test and validate** in ArtiSynth
-
-6. **Iterate** with more modifications as needed
-
-## Advanced Usage
-
-### Batch Processing
-
-```python
-models = ["model1.java", "model2.java", "model3.java"]
-modifications = [
-    "Add damping",
-    "Add FEM model",
-    "Add constraints"
-]
-
-modifier = ArtiSynthLLMModifier()
-
-for model, mod in zip(models, modifications):
-    result = modifier.modify_model(model, mod)
-    print(f"{model}: {result['status']}")
-```
-
-### Custom Temperature Settings
-
-All Gemini API calls go through the `_generate()` method in `artisynth_llm_modifier.py`.
-Adjust `temperature` there to change behavior:
-
-```python
-response = modifier._generate(
-    prompt,
-    max_output_tokens=2048,
-    temperature=0.3,  # Lower = more deterministic
-)
-```
+Created by [my-entropy](https://github.com/my-entropy).
 
 ## License
 
-This tool is provided as-is. Always review LLM-generated code before using in production.
-
-## Contributing
-
-Found a bug or have a feature request? Let us know!
-
-## Support
-
-For issues with:
-- **ArtiSynth**: See [ArtiSynth Documentation](https://www.artisynth.org)
-- **Gemini API**: See [Google AI Support](https://ai.google.dev/support)
-- **This Tool**: Run examples.py or review the sections above
-
----
-
-**Happy modeling!**
-
-Questions? Check the [ArtiSynth Documentation](https://www.artisynth.org/doc) or run the examples to see how everything works.
+Released under the same 2-clause BSD license as ArtiSynth. See the `LICENSE`
+file in the distribution directory for details. Always review LLM-generated
+code before using it in production.
