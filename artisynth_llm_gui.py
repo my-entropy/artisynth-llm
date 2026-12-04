@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026, by the Authors: my-entropy
+#
+# This software is freely available under a 2-clause BSD license. Please see
+# the LICENSE file in the ArtiSynth distribution directory for details.
 """
 ArtiSynth LLM Model Modifier - Interactive GUI Wrapper
 Provides a user-friendly graphical interface for non-technical users.
@@ -19,7 +23,8 @@ except ImportError:
     print("Error: tkinter not available. Tkinter should be included with Python.")
     sys.exit(1)
 
-from artisynth_llm_modifier import ArtiSynthLLMModifier
+from artisynth_llm_modifier import (
+    ArtiSynthLLMModifier, DEFAULT_MODEL, save_api_key, save_env_var)
 
 
 class ArtiSynthLLMGUI:
@@ -29,20 +34,78 @@ class ArtiSynthLLMGUI:
         self.root = root
         self.root.title("ArtiSynth LLM Model Modifier")
         self.root.geometry("900x750")
+        self.root.minsize(820, 700)
         self.root.resizable(True, True)
         
-        # Configure style
-        style = ttk.Style()
-        style.theme_use('clam')
+        self._configure_style()
         
         self.modifier = None
         self.last_result = None
         self.api_key = None  # Store API key
+        self.model_name = os.getenv("ARTISYNTH_LLM_MODEL", DEFAULT_MODEL)
         self.apply_queue = queue.Queue()
         self.apply_thread = None
         
         self._setup_ui()
-        self._check_api_key()
+        self._load_api_key()
+    
+    def _configure_style(self):
+        """Apply a neutral colour palette to the ttk widgets."""
+        palette = {
+            "bg":        "#E6EAEF",  # cool light gray
+            "surface":   "#FFFFFF",  # raised surfaces / text areas
+            "text":      "#1B2026",  # near-black body text
+            "muted":     "#5A6472",  # muted gray
+            "accent":    "#2F4356",  # deep slate blue
+            "accent_hi": "#45607E",  # hover state
+        }
+
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+
+        style.configure(".", background=palette["bg"], foreground=palette["text"])
+        style.configure("TFrame", background=palette["bg"])
+        style.configure("TLabel", background=palette["bg"], foreground=palette["text"])
+        style.configure(
+            "TButton",
+            background=palette["surface"],
+            foreground=palette["text"],
+            bordercolor=palette["accent"],
+            lightcolor=palette["surface"],
+            darkcolor=palette["accent"],
+            padding=6,
+            relief="flat",
+        )
+        style.map(
+            "TButton",
+            background=[("active", palette["accent_hi"]), ("pressed", palette["accent"])],
+            foreground=[("active", "#FFFFFF"), ("pressed", "#FFFFFF")],
+        )
+        style.configure("TNotebook", background=palette["bg"], borderwidth=0)
+        style.configure(
+            "TNotebook.Tab",
+            background=palette["bg"],
+            foreground=palette["text"],
+            padding=(12, 6),
+        )
+        style.map(
+            "TNotebook.Tab",
+            background=[("selected", palette["accent"])],
+            foreground=[("selected", "#FFFFFF")],
+        )
+        style.configure(
+            "TEntry",
+            fieldbackground=palette["surface"],
+            foreground=palette["text"],
+        )
+        style.configure(
+            "TScrollbar",
+            background=palette["accent_hi"],
+            troughcolor=palette["bg"],
+            bordercolor=palette["bg"],
+        )
+
+        self.root.configure(background=palette["bg"])
     
     def _setup_ui(self):
         """Setup the user interface."""
@@ -120,26 +183,19 @@ class ArtiSynthLLMGUI:
         self.result_notebook.grid(row=4, column=1, sticky=(tk.W, tk.E, tk.N, tk.S), 
                                  pady=(10, 5), padx=(5, 0))
         
-        # Details tab (Analysis + Explanation)
+        # Details tab (combined analysis + explanation)
         details_frame = ttk.Frame(self.result_notebook)
         self.result_notebook.add(details_frame, text="Details")
         
         details_frame.columnconfigure(0, weight=1)
         details_frame.rowconfigure(1, weight=1)
-        details_frame.rowconfigure(3, weight=1)
         
-        ttk.Label(details_frame, text="Analysis",
+        ttk.Label(details_frame, text="Analysis & Explanation",
                  font=("Arial", 9, "bold")).grid(
                      row=0, column=0, sticky=tk.W, padx=5, pady=(5, 0))
-        self.analysis_text = scrolledtext.ScrolledText(details_frame, height=8, wrap=tk.WORD)
-        self.analysis_text.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), padx=5)
-        
-        ttk.Label(details_frame, text="Explanation",
-                 font=("Arial", 9, "bold")).grid(
-                     row=2, column=0, sticky=tk.W, padx=5, pady=(5, 0))
-        self.explanation_text = scrolledtext.ScrolledText(details_frame, height=8, wrap=tk.WORD)
-        self.explanation_text.grid(
-            row=3, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), padx=5, pady=(0, 5))
+        self.details_text = scrolledtext.ScrolledText(details_frame, height=15, wrap=tk.WORD)
+        self.details_text.grid(
+            row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), padx=5, pady=(0, 5))
         
         # Code changes tab
         code_frame = ttk.Frame(self.result_notebook)
@@ -148,14 +204,6 @@ class ArtiSynthLLMGUI:
         self.code_text = scrolledtext.ScrolledText(code_frame, height=15, wrap=tk.NONE, 
                                                    font=("Courier", 9))
         self.code_text.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-        
-        # Applied diff tab
-        diff_frame = ttk.Frame(self.result_notebook)
-        self.result_notebook.add(diff_frame, text="Applied Diff")
-        
-        self.diff_text = scrolledtext.ScrolledText(diff_frame, height=15, wrap=tk.NONE, 
-                                                   font=("Courier", 9))
-        self.diff_text.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
         
         # Status bar
         self.status_var = tk.StringVar(value="Ready")
@@ -168,72 +216,73 @@ class ArtiSynthLLMGUI:
         """Update file label when path changes."""
         self.file_label.config(text=self.file_path.get(), foreground="black")
     
-    def _check_api_key(self):
-        """Check if API key is set, or prompt user to enter it."""
-        # First check environment variable
+    def _load_api_key(self):
+        """Load the API key from the environment. Does not prompt."""
         self.api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-        
-        if not self.api_key:
-            # Prompt user to enter API key
-            api_key_window = tk.Toplevel(self.root)
-            api_key_window.title("API Key Required")
-            api_key_window.geometry("500x300")
-            api_key_window.transient(self.root)
-            api_key_window.grab_set()
-            
-            # Center the window
-            api_key_window.update_idletasks()
-            x = self.root.winfo_x() + (self.root.winfo_width() // 2) - (api_key_window.winfo_width() // 2)
-            y = self.root.winfo_y() + (self.root.winfo_height() // 2) - (api_key_window.winfo_height() // 2)
-            api_key_window.geometry(f"+{x}+{y}")
-            
-            # Instructions
-            frame = ttk.Frame(api_key_window, padding="20")
-            frame.pack(fill=tk.BOTH, expand=True)
-            
-            ttk.Label(frame, text="Gemini API Key Required", 
-                     font=("Arial", 12, "bold")).pack(pady=(0, 10))
-            
-            instructions = ttk.Label(frame, text=
-                "No GOOGLE_API_KEY environment variable found.\n\n"
-                "Enter your API key below, or:\n"
-                "1. Get a free key at: https://aistudio.google.com/apikey\n"
-                "2. Set environment variable: set GOOGLE_API_KEY=your-key",
-                justify=tk.LEFT, wraplength=400)
-            instructions.pack(pady=(0, 15))
-            
-            ttk.Label(frame, text="API Key:").pack(anchor=tk.W)
-            
-            api_key_entry = ttk.Entry(frame, show="*", width=40)
-            api_key_entry.pack(fill=tk.X, pady=(5, 15))
-            api_key_entry.focus()
-            
-            def save_api_key():
-                key = api_key_entry.get().strip()
-                if key:
-                    self.api_key = key
-                    os.environ["GOOGLE_API_KEY"] = key
-                    os.environ["GEMINI_API_KEY"] = key  # backward compatibility
-                    self._status("API key set!")
-                    api_key_window.destroy()
-                else:
-                    messagebox.showwarning("Empty Key", "Please enter an API key.")
-            
-            def cancel():
-                api_key_window.destroy()
-            
-            button_frame = ttk.Frame(frame)
-            button_frame.pack(fill=tk.X)
-            
-            ttk.Button(button_frame, text="Use This Key", 
-                      command=save_api_key).pack(side=tk.LEFT, padx=5)
-            ttk.Button(button_frame, text="Cancel", 
-                      command=cancel).pack(side=tk.LEFT, padx=5)
-            
-            # Allow Enter key to submit
-            api_key_entry.bind('<Return>', lambda e: save_api_key())
-        else:
+        if self.api_key:
             self._status("API key found")
+        else:
+            self._status("No API key set - use Settings to add one")
+        return bool(self.api_key)
+
+    def _prompt_for_api_key(self):
+        """Prompt the user to enter an API key (only when one is needed)."""
+        api_key_window = tk.Toplevel(self.root)
+        api_key_window.title("API Key Required")
+        api_key_window.geometry("500x300")
+        api_key_window.transient(self.root)
+        api_key_window.grab_set()
+        
+        # Center the window
+        api_key_window.update_idletasks()
+        x = self.root.winfo_x() + (self.root.winfo_width() // 2) - (api_key_window.winfo_width() // 2)
+        y = self.root.winfo_y() + (self.root.winfo_height() // 2) - (api_key_window.winfo_height() // 2)
+        api_key_window.geometry(f"+{x}+{y}")
+        
+        # Instructions
+        frame = ttk.Frame(api_key_window, padding="20")
+        frame.pack(fill=tk.BOTH, expand=True)
+        
+        ttk.Label(frame, text="Gemini API Key Required", 
+                 font=("Arial", 12, "bold")).pack(pady=(0, 10))
+        
+        instructions = ttk.Label(frame, text=
+            "No GOOGLE_API_KEY environment variable found.\n\n"
+            "Enter your API key below, or:\n"
+            "1. Get a free key at: https://aistudio.google.com/apikey\n"
+            "2. Set environment variable: set GOOGLE_API_KEY=your-key",
+            justify=tk.LEFT, wraplength=400)
+        instructions.pack(pady=(0, 15))
+        
+        ttk.Label(frame, text="API Key:").pack(anchor=tk.W)
+        
+        api_key_entry = ttk.Entry(frame, show="*", width=40)
+        api_key_entry.pack(fill=tk.X, pady=(5, 15))
+        api_key_entry.focus()
+        
+        def save_api_key_local():
+            key = api_key_entry.get().strip()
+            if key:
+                self.api_key = key
+                save_api_key(key)
+                self._status("API key set!")
+                api_key_window.destroy()
+            else:
+                messagebox.showwarning("Empty Key", "Please enter an API key.")
+        
+        def cancel():
+            api_key_window.destroy()
+        
+        button_frame = ttk.Frame(frame)
+        button_frame.pack(fill=tk.X)
+        
+        ttk.Button(button_frame, text="Use This Key", 
+                  command=save_api_key_local).pack(side=tk.LEFT, padx=5)
+        ttk.Button(button_frame, text="Cancel", 
+                  command=cancel).pack(side=tk.LEFT, padx=5)
+        
+        # Allow Enter key to submit
+        api_key_entry.bind('<Return>', lambda e: save_api_key_local())
     
     def _select_file(self):
         """Open file dialog to select model file."""
@@ -252,10 +301,7 @@ class ArtiSynthLLMGUI:
         paste_window.geometry("600x400")
         
         ttk.Label(paste_window, text="Paste your model code below:", 
-                 font=("Arial", 10, "bold")).pack(padx=10, pady=(10, 5))
-        
-        code_text = scrolledtext.ScrolledText(paste_window, wrap=tk.WORD)
-        code_text.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
+                 font=("Arial", 10, "bold")).pack(anchor=tk.W, padx=10, pady=(10, 5))
         
         def save_code():
             code = code_text.get(1.0, tk.END).strip()
@@ -266,8 +312,15 @@ class ArtiSynthLLMGUI:
             else:
                 messagebox.showwarning("Empty Code", "Please paste some code first.")
         
-        ttk.Button(paste_window, text="Use This Code", 
-                  command=save_code).pack(padx=10, pady=10)
+        # Pack the button at the bottom first so the expanding text area can't
+        # push it off the window and clip its label.
+        button_frame = ttk.Frame(paste_window)
+        button_frame.pack(side=tk.BOTTOM, fill=tk.X, padx=10, pady=10)
+        ttk.Button(button_frame, text="Use This Code",
+                  command=save_code).pack(side=tk.RIGHT)
+        
+        code_text = scrolledtext.ScrolledText(paste_window, wrap=tk.WORD)
+        code_text.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0, 5))
     
     def _get_suggestion(self):
         """Get modification suggestion from LLM."""
@@ -297,11 +350,11 @@ class ArtiSynthLLMGUI:
         if not self.modifier:
             try:
                 self._status("Initializing LLM...")
-                self.modifier = ArtiSynthLLMModifier(api_key=self.api_key)
+                self.modifier = ArtiSynthLLMModifier(api_key=self.api_key, model=self.model_name)
             except ValueError as e:
                 messagebox.showerror("API Key Error", str(e))
                 self.api_key = None  # Reset key on error
-                self._check_api_key()  # Ask for key again
+                self._prompt_for_api_key()  # Ask for key again
                 return
             except Exception as e:
                 messagebox.showerror("Connection Error", 
@@ -325,20 +378,24 @@ class ArtiSynthLLMGUI:
             self.last_result = result
             
             # Display results
-            self.analysis_text.config(state=tk.NORMAL)
-            self.analysis_text.delete(1.0, tk.END)
-            self.analysis_text.insert(tk.END, result.get("analysis", "No analysis"))
-            self.analysis_text.config(state=tk.DISABLED)
+            analysis = result.get("analysis", "")
+            explanation = result.get("explanation", "")
+            parts = []
+            if analysis:
+                parts.append("Analysis:\n" + analysis)
+            if explanation:
+                parts.append("Explanation:\n" + explanation)
+            details = "\n\n".join(parts) if parts else "No details available"
+            
+            self.details_text.config(state=tk.NORMAL)
+            self.details_text.delete(1.0, tk.END)
+            self.details_text.insert(tk.END, details)
+            self.details_text.config(state=tk.DISABLED)
             
             self.code_text.config(state=tk.NORMAL)
             self.code_text.delete(1.0, tk.END)
             self.code_text.insert(tk.END, result.get("code_changes", "No code changes"))
             self.code_text.config(state=tk.DISABLED)
-            
-            self.explanation_text.config(state=tk.NORMAL)
-            self.explanation_text.delete(1.0, tk.END)
-            self.explanation_text.insert(tk.END, result.get("explanation", "No explanation"))
-            self.explanation_text.config(state=tk.DISABLED)
             
             self._status("Suggestion received!")
             
@@ -351,12 +408,12 @@ class ArtiSynthLLMGUI:
         if not self.modifier:
             try:
                 self._status("Initializing LLM...")
-                self.modifier = ArtiSynthLLMModifier(api_key=self.api_key)
+                self.modifier = ArtiSynthLLMModifier(api_key=self.api_key, model=self.model_name)
                 return True
             except ValueError as e:
                 messagebox.showerror("API Key Error", str(e))
                 self.api_key = None  # Reset key on error
-                self._check_api_key()  # Ask for key again
+                self._prompt_for_api_key()  # Ask for key again
                 return False
             except Exception as e:
                 messagebox.showerror("Connection Error", 
@@ -389,13 +446,13 @@ class ArtiSynthLLMGUI:
         if not messagebox.askyesno("Confirm Changes",
                 f"This will modify:\n{file_path}\n\n"
                 f"A backup will be saved as:\n{file_path}.bak\n\n"
-                "The AI will edit the file, compile it, and fix any errors. Continue?"):
+                "The AI will edit the file, compile it, and fix any errors.\n\n"
+                "Note: this compiles into ArtiSynth's shared 'classes' directory. "
+                "Use an existing model as your base and avoid class names that "
+                "collide with ArtiSynth classes.\n\n"
+                "Continue?"):
             return
         
-        self.diff_text.config(state=tk.NORMAL)
-        self.diff_text.delete(1.0, tk.END)
-        self.diff_text.insert(tk.END, "Working...")
-        self.diff_text.config(state=tk.DISABLED)
         self.apply_button.config(state=tk.DISABLED)
         self._status("AI is implementing the changes...")
         
@@ -433,12 +490,12 @@ class ArtiSynthLLMGUI:
         """Display the outcome of an AI apply/compile run."""
         self.apply_button.config(state=tk.NORMAL)
         
-        self.diff_text.config(state=tk.NORMAL)
-        self.diff_text.delete(1.0, tk.END)
         diff = result.get("diff", "")
-        self.diff_text.insert(tk.END, diff if diff else "(no diff available)")
-        self.diff_text.config(state=tk.DISABLED)
-        self.result_notebook.select(2)  # switch to Applied Diff tab
+        if diff:
+            self.details_text.config(state=tk.NORMAL)
+            self.details_text.insert(tk.END, "\n\n--- Applied Diff ---\n" + diff)
+            self.details_text.config(state=tk.DISABLED)
+        self.result_notebook.select(0)  # switch to Details tab
         
         if result["status"] == "ok":
             self._status(f"Applied & compiled in {result['iterations']} iteration(s). "
@@ -451,7 +508,7 @@ class ArtiSynthLLMGUI:
             self._status("Apply failed")
             messagebox.showerror("Apply Failed",
                 f"{result.get('error', 'Unknown error')}\n\n"
-                f"See the 'Applied Diff' tab for the last attempted changes.\n"
+                f"See the Details tab for the last attempted changes.\n"
                 f"Backup: {result.get('backup', 'n/a')}")
     
     def _ask_followup(self):
@@ -465,10 +522,7 @@ class ArtiSynthLLMGUI:
         followup_window.geometry("500x200")
         
         ttk.Label(followup_window, text="Ask a follow-up question:", 
-                 font=("Arial", 10, "bold")).pack(padx=10, pady=(10, 5))
-        
-        question_text = scrolledtext.ScrolledText(followup_window, height=5, wrap=tk.WORD)
-        question_text.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
+                 font=("Arial", 10, "bold")).pack(anchor=tk.W, padx=10, pady=(10, 5))
         
         def send_question():
             question = question_text.get(1.0, tk.END).strip()
@@ -480,10 +534,9 @@ class ArtiSynthLLMGUI:
                 try:
                     response = self.modifier.ask_followup(question)
                     
-                    self.explanation_text.config(state=tk.NORMAL)
-                    self.explanation_text.delete(1.0, tk.END)
-                    self.explanation_text.insert(tk.END, response)
-                    self.explanation_text.config(state=tk.DISABLED)
+                    self.details_text.config(state=tk.NORMAL)
+                    self.details_text.insert(tk.END, "\n\nFollow-up:\n" + response)
+                    self.details_text.config(state=tk.DISABLED)
                     
                     self.result_notebook.select(0)  # Switch to Details tab
                     self._status("Response received!")
@@ -492,8 +545,15 @@ class ArtiSynthLLMGUI:
                     messagebox.showerror("Error", f"Failed to get response: {e}")
                     self._status(f"Error: {str(e)}")
         
-        ttk.Button(followup_window, text="Send", 
-                  command=send_question).pack(padx=10, pady=10)
+        # Pack the button at the bottom first so the expanding text area can't
+        # push it off the window and clip its label.
+        button_frame = ttk.Frame(followup_window)
+        button_frame.pack(side=tk.BOTTOM, fill=tk.X, padx=10, pady=10)
+        ttk.Button(button_frame, text="Send",
+                  command=send_question).pack(side=tk.RIGHT)
+        
+        question_text = scrolledtext.ScrolledText(followup_window, height=5, wrap=tk.WORD)
+        question_text.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0, 5))
     
     def _save_result(self):
         """Save results to JSON file."""
@@ -519,28 +579,22 @@ class ArtiSynthLLMGUI:
         """Clear all inputs and outputs."""
         self.file_path.set("No file selected")
         self.modification_text.delete(1.0, tk.END)
-        self.analysis_text.config(state=tk.NORMAL)
-        self.analysis_text.delete(1.0, tk.END)
-        self.analysis_text.config(state=tk.DISABLED)
+        self.details_text.config(state=tk.NORMAL)
+        self.details_text.delete(1.0, tk.END)
+        self.details_text.config(state=tk.DISABLED)
         self.code_text.config(state=tk.NORMAL)
         self.code_text.delete(1.0, tk.END)
         self.code_text.config(state=tk.DISABLED)
-        self.explanation_text.config(state=tk.NORMAL)
-        self.explanation_text.delete(1.0, tk.END)
-        self.explanation_text.config(state=tk.DISABLED)
-        self.diff_text.config(state=tk.NORMAL)
-        self.diff_text.delete(1.0, tk.END)
-        self.diff_text.config(state=tk.DISABLED)
         self.last_result = None
         if hasattr(self, '_pasted_code'):
             del self._pasted_code
         self._status("Cleared")
     
     def _open_settings(self):
-        """Open settings dialog to configure API key."""
+        """Open settings dialog to configure API key and model."""
         settings_window = tk.Toplevel(self.root)
         settings_window.title("Settings")
-        settings_window.geometry("500x250")
+        settings_window.geometry("500x360")
         settings_window.transient(self.root)
         settings_window.grab_set()
         
@@ -569,35 +623,52 @@ class ArtiSynthLLMGUI:
                  font=("Arial", 9)).pack(anchor=tk.W, pady=(0, 5))
         
         api_key_entry = ttk.Entry(frame, show="*", width=40)
-        api_key_entry.pack(fill=tk.X, pady=(0, 20))
-        api_key_entry.focus()
+        api_key_entry.pack(fill=tk.X, pady=(0, 15))
+        
+        # Model setting
+        ttk.Label(frame, text="Model name:", 
+                 font=("Arial", 10)).pack(anchor=tk.W, pady=(0, 5))
+        ttk.Label(frame, text="Defaults to the free Gemini model. Enter a different model name to override.",
+                 font=("Arial", 8), foreground="gray").pack(anchor=tk.W, pady=(0, 5))
+        
+        model_entry = ttk.Entry(frame, width=40)
+        model_entry.insert(0, self.model_name)
+        model_entry.pack(fill=tk.X, pady=(0, 15))
         
         def save_settings():
             new_key = api_key_entry.get().strip()
+            new_model = model_entry.get().strip()
+            changed = False
             if new_key:
                 self.api_key = new_key
-                os.environ["GOOGLE_API_KEY"] = new_key
-                os.environ["GEMINI_API_KEY"] = new_key  # backward compatibility
+                save_api_key(new_key)
+                changed = True
+            if new_model and new_model != self.model_name:
+                self.model_name = new_model
+                save_env_var("ARTISYNTH_LLM_MODEL", new_model)
+                changed = True
+            if changed:
                 self.modifier = None  # Reset modifier to force re-initialization
-                messagebox.showinfo("Success", "API key updated!")
-                self._status("API key updated")
-                settings_window.destroy()
+                messagebox.showinfo("Success", "Settings updated!")
+                self._status("Settings updated")
             else:
-                messagebox.showinfo("No Change", "API key unchanged.")
-                settings_window.destroy()
+                messagebox.showinfo("No Change", "Settings unchanged.")
+            settings_window.destroy()
         
         def test_connection():
             """Test the API connection."""
-            if not self.api_key:
+            key = api_key_entry.get().strip() or self.api_key
+            if not key:
                 messagebox.showwarning("No Key", "Please set an API key first.")
                 return
             
+            model = model_entry.get().strip() or self.model_name
             try:
                 self._status("Testing API connection...")
                 settings_window.update()
                 
                 # Make a real network call (the constructor alone doesn't test anything)
-                test_modifier = ArtiSynthLLMModifier(api_key=self.api_key)
+                test_modifier = ArtiSynthLLMModifier(api_key=key, model=model)
                 info = test_modifier.test_connection()
                 if info["status"] == "ok":
                     messagebox.showinfo("Success",
@@ -630,6 +701,7 @@ class ArtiSynthLLMGUI:
                   command=settings_window.destroy).pack(side=tk.LEFT, padx=5)
         
         api_key_entry.bind('<Return>', lambda e: save_settings())
+        model_entry.bind('<Return>', lambda e: save_settings())
     
     def _status(self, message: str):
         """Update status bar."""

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026, by the Authors: my-entropy
+#
+# This software is freely available under a 2-clause BSD license. Please see
+# the LICENSE file in the ArtiSynth distribution directory for details.
 """
 ArtiSynth LLM Model Modifier
 This tool uses Google's Gemini free API to help modify ArtiSynth models.
@@ -39,12 +43,77 @@ OLD_TAG = "<<<OLD>>>"
 NEW_TAG = "<<<NEW>>>"
 END_TAG = "@@@END@@@"
 
+ROOT = Path(__file__).resolve().parent
+ENV_FILE = ROOT / ".env"
+
+# Default model: the free Gemini Flash model. Override with the
+# ARTISYNTH_LLM_MODEL environment variable, a --model flag, or the GUI.
+DEFAULT_MODEL = "gemini-3.6-flash"
+
+
+def load_env():
+    """Load GOOGLE_API_KEY / GEMINI_API_KEY from a local .env file (if present).
+
+    Parses KEY=VALUE lines. Values already present in the environment take
+    precedence, so a real environment variable always wins over .env.
+    """
+    if not ENV_FILE.is_file():
+        return
+    for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and value and key not in os.environ:
+            os.environ[key] = value
+
+
+def save_env_var(key, value):
+    """Persist a KEY=VALUE pair to the local .env file (git-ignored).
+
+    Updates the existing line in place, or appends it if missing, and also
+    sets the value in the current process so it takes effect immediately.
+    """
+    lines = []
+    if ENV_FILE.is_file():
+        lines = ENV_FILE.read_text(encoding="utf-8").splitlines()
+    out = []
+    updated = False
+    for line in lines:
+        if line.lstrip().startswith(key + "="):
+            out.append("%s=%s" % (key, value))
+            updated = True
+        else:
+            out.append(line)
+    if not updated:
+        out.append("%s=%s" % (key, value))
+    ENV_FILE.write_text("\n".join(out).rstrip("\n") + "\n", encoding="utf-8")
+    os.environ[key] = value
+
+
+def save_api_key(api_key):
+    """Persist an API key to the local .env file (used by the GUI).
+
+    Updates the GOOGLE_API_KEY line in place, or appends it if missing, and
+    also sets the key in the current process so it takes effect immediately.
+    The .env file is git-ignored, so the key is not committed.
+    """
+    save_env_var("GOOGLE_API_KEY", api_key)
+    os.environ["GEMINI_API_KEY"] = api_key
+
+
+# Populate os.environ from .env as soon as this module is imported.
+load_env()
+
 
 class ArtiSynthLLMModifier:
     """Main class for ArtiSynth model modification using Gemini API."""
     
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
         """Initialize the modifier with API key and model."""
+        load_env()
         if api_key is None:
             api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
 
@@ -55,7 +124,7 @@ class ArtiSynthLLMModifier:
             )
 
         self.client = genai.Client(api_key=api_key)
-        self.model_name = model or os.getenv("ARTISYNTH_LLM_MODEL", "gemini-3.6-flash")
+        self.model_name = model or os.getenv("ARTISYNTH_LLM_MODEL", DEFAULT_MODEL)
         self.conversation_history = []
 
     def _generate(self, contents, max_output_tokens: int = 2048, temperature: float = 0.7):
@@ -566,7 +635,7 @@ def main():
     )
     parser.add_argument(
         "--model",
-        help="Gemini model name (default: gemini-3.6-flash, or ARTISYNTH_LLM_MODEL env var)"
+        help="Model name to use (default: the free Gemini model, or ARTISYNTH_LLM_MODEL env var)"
     )
     parser.add_argument(
         "--test-connection",
@@ -616,7 +685,7 @@ def main():
         print("\nCommon fixes:")
         print("  - Check the API key is valid: https://aistudio.google.com/apikey")
         print("  - Make sure it's an AI Studio (free tier) key, not a Vertex AI key")
-        print(f"  - Try a different model, e.g.: python artisynth_llm_modifier.py --test-connection --model gemini-3.6-flash")
+        print(f"  - Try a different model, e.g.: python artisynth_llm_modifier.py --test-connection --model {DEFAULT_MODEL}")
         print("    (pick from the 'Models available' list above if it was shown)")
         return
 
@@ -627,6 +696,10 @@ def main():
 
     if args.apply:
         print("AI is implementing the changes directly (edit -> compile -> fix)...")
+        print("-" * 60)
+        print("WARNING: This compiles into ArtiSynth's shared 'classes/' directory.")
+        print("         Use an existing model as your base; avoid class names that")
+        print("         collide with ArtiSynth classes. A .bak backup is written.")
         print("-" * 60)
         result = modifier.apply_modification(
             args.model_file, args.modification,
